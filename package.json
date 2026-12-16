@@ -49,7 +49,7 @@
         "jest-extended": "^7.0.0",
         "jest-mock-extended": "^4.0.0",
         "lerna": "^9.0.1",
-        "semver": "^7.7.3",
+        "semver": "^7.8.6",
         "ts-jest": "^29.4.5",
         "typescript": "^5.8.2",
         "typescript-eslint": "^8.47.0",
