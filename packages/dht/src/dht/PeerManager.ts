@@ -207,6 +207,19 @@ export class PeerManager extends EventEmitter<PeerManagerEvents> {
         this.neighbors.remove(toDhtAddressRaw(nodeId))
     }
 
+    /**
+     * A connection to the node was established. If the node is in our k-bucket, lock the connection weakly again, as
+     * onKBucketAdded did when it entered the bucket: the lock was cleared with the previous connection (the remote
+     * closed it as idle over its connection limit while the node stayed our neighbor), and without it our own
+     * connection GC could close the connection to a neighbor.
+     */
+    restoreNeighborLock(nodeId: DhtAddress): void {
+        if (this.stopped || this.neighbors.get(toDhtAddressRaw(nodeId)) === null) {
+            return
+        }
+        this.options.connectionLocker?.weakLockConnection(nodeId, this.options.lockId)
+    }
+
     async pruneOfflineNodes(nodes: DhtNodeRpcRemote[]): Promise<void> {
         logger.trace('Pruning offline nodes', { nodes: nodes.length })
         const offlineNeighbors = await pingNodes(nodes, this.activeContacts)

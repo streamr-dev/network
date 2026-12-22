@@ -36,7 +36,7 @@ import {
     RecursiveOperation
 } from '../../generated/packages/dht/protos/DhtRpc'
 import { ExternalApiRpcClient, StoreRpcClient } from '../../generated/packages/dht/protos/DhtRpc.client'
-import { ITransport, TransportEvents } from '../transport/ITransport'
+import { DisconnectReason, ITransport, TransportEvents } from '../transport/ITransport'
 import { RoutingRpcCommunicator } from '../transport/RoutingRpcCommunicator'
 import { ServiceID } from '../types/ServiceID'
 import { DhtNodeRpcLocal } from './DhtNodeRpcLocal'
@@ -390,27 +390,33 @@ export class DhtNode extends EventEmitter<DhtNodeEvents> implements ITransport {
             this.transport!,
             'connected',
             (peerDescriptor: PeerDescriptor) => {
+                this.peerManager?.restoreNeighborLock(toNodeId(peerDescriptor))
                 this.router!.onNodeConnected(peerDescriptor)
                 this.emit('connected', peerDescriptor)
             },
             this.abortController.signal
         )
         /* eslint-disable indent, max-len */
-        addManagedEventListener<'disconnected', (peerDescriptor: PeerDescriptor, gracefulLeave: boolean) => void>(  // TODO remove explicit type in NET-1449
+        addManagedEventListener<'disconnected', (peerDescriptor: PeerDescriptor, gracefulLeave: boolean, reason?: DisconnectReason) => void>(  // TODO remove explicit type in NET-1449
             this.transport!,
             'disconnected',
-            (peerDescriptor: PeerDescriptor, gracefulLeave: boolean) => {
+            (peerDescriptor: PeerDescriptor, gracefulLeave: boolean, reason?: DisconnectReason) => {
                 const isControlLayerNode = (this.connectionLocker !== undefined)
                 if (isControlLayerNode) {
                     const nodeId = toNodeId(peerDescriptor)
                     if (gracefulLeave) {
                         this.peerManager!.removeContact(nodeId)
-                    } else {
+                    } else if (reason !== 'remote-closed-idle-over-limit') {
                         this.peerManager!.removeNeighbor(nodeId)
                     }
+                    // remote-closed-idle-over-limit: the remote is alive; it is over its connection limit and closed
+                    // this connection because it was idle. It stays our neighbor without a connection (and gets its
+                    // weak lock back when a connection opens again, see restoreNeighborLock); dropping it made
+                    // discovery add it back and ping it, which reopened the connection only for the remote to close
+                    // it again.
                 }
                 this.router!.onNodeDisconnected(peerDescriptor)
-                this.emit('disconnected', peerDescriptor, gracefulLeave)
+                this.emit('disconnected', peerDescriptor, gracefulLeave, reason)
             },
             this.abortController.signal
         )

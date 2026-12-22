@@ -14,7 +14,7 @@ import {
     SetPrivateRequest
 } from '../../generated/packages/dht/protos/DhtRpc'
 import { ConnectionLockRpcClient } from '../../generated/packages/dht/protos/DhtRpc.client'
-import { DEFAULT_SEND_OPTIONS, ITransport, SendOptions, TransportEvents } from '../transport/ITransport'
+import { DEFAULT_SEND_OPTIONS, DisconnectReason, ITransport, SendOptions, TransportEvents } from '../transport/ITransport'
 import { RoutingRpcCommunicator } from '../transport/RoutingRpcCommunicator'
 import { ConnectionLockStates, LockID } from './ConnectionLockStates'
 import { ConnectorFacade } from './ConnectorFacade'
@@ -52,6 +52,12 @@ interface ConnectionManagerMetrics extends MetricsDefinition {
 }
 
 const logger = new Logger('ConnectionManager')
+
+// A connection that has not been used for this long may be closed when there are more than maxConnections.
+// It must be longer than the period of the DHT's own periodic tasks (discovery, store, neighbor pings: 60 s
+// plus their run time). With 20 s, every connection used once a minute was closed between the uses and
+// opened again for the next one, a reconnect loop on both sides.
+const CONNECTION_IDLE_LIMIT = 90 * 1000
 
 enum ConnectionManagerState {
     IDLE = 'idle',
@@ -114,6 +120,9 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
     private disconnectorIntervalRef?: NodeJS.Timeout
     private state = ConnectionManagerState.IDLE
     private privateClientMode = false
+    // peers whose connection GC told us it closes their idle connection (they are over their connection limit):
+    // the reason of the next 'disconnected'
+    private readonly remoteIdleOverLimitCloses = new Set<DhtAddress>()
 
     constructor(options: ConnectionManagerOptions) {
         super()
@@ -139,8 +148,14 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
         const lockRpcLocal = new ConnectionLockRpcLocal({
             addRemoteLocked: (id: DhtAddress, lockId: LockID) => this.locks.addRemoteLocked(id, lockId),
             removeRemoteLocked: (id: DhtAddress, lockId: LockID) => this.locks.removeRemoteLocked(id, lockId),
-            closeConnection: (peerDescriptor: PeerDescriptor, gracefulLeave: boolean, reason?: string) => 
-                this.closeConnection(peerDescriptor, gracefulLeave, reason),
+            closeConnection: (peerDescriptor: PeerDescriptor, gracefulLeave: boolean, reason?: string) => {
+                if (!gracefulLeave) {
+                    // a NORMAL disconnect notice, sent only by the remote's connection GC: it is over its connection
+                    // limit and closes this connection because it has been idle; the remote itself stays
+                    this.remoteIdleOverLimitCloses.add(toNodeId(peerDescriptor))
+                }
+                return this.closeConnection(peerDescriptor, gracefulLeave, reason)
+            },
             getLocalPeerDescriptor: () => this.getLocalPeerDescriptor(),
             setPrivate: (id: DhtAddress, isPrivate: boolean) => {
                 if (!this.options.allowIncomingPrivateConnections) {
@@ -209,8 +224,7 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
         // Garbage collection of connections
         this.disconnectorIntervalRef = setInterval(() => {
             logger.trace('disconnectorInterval')
-            const LAST_USED_LIMIT = 20000
-            this.garbageCollectConnections(this.options.maxConnections ?? 80, LAST_USED_LIMIT)
+            this.garbageCollectConnections(this.options.maxConnections ?? 80, CONNECTION_IDLE_LIMIT)
         }, 5000)  // TODO use options option or named constant?
     }
 
@@ -410,6 +424,7 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
         const nodeId = toNodeId(peerDescriptor)
         logger.trace(nodeId + ' onDisconnected() gracefulLeave: ' + gracefulLeave)
         const endpoint = this.endpoints.get(nodeId)
+        const closedIdleOverRemoteLimit = this.remoteIdleOverLimitCloses.delete(nodeId)
         if (endpoint) {
             this.locks.clearAllLocks(nodeId)
             if (endpoint.connected === false) {
@@ -417,7 +432,8 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
             }
             this.endpoints.delete(nodeId)
             logger.trace(nodeId + ' deleted connection in onDisconnected() gracefulLeave: ' + gracefulLeave)
-            this.emit('disconnected', peerDescriptor, gracefulLeave)
+            const reason: DisconnectReason | undefined = closedIdleOverRemoteLimit ? 'remote-closed-idle-over-limit' : undefined
+            this.emit('disconnected', peerDescriptor, gracefulLeave, reason)
             this.onConnectionCountChange()
         }
     }
@@ -481,6 +497,7 @@ export class ConnectionManager extends EventEmitter<TransportEvents> implements 
             await connectionToClose.close(gracefulLeave)
         } else {
             logger.trace(nodeId + ' ' + 'closeConnection() this.endpoints did not have the id')
+            this.remoteIdleOverLimitCloses.delete(nodeId)
             this.emit('disconnected', peerDescriptor, false)
         }
     }

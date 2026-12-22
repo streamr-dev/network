@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- Fix DHT reconnect loop with nodes over their connection limit: a neighbor that closes an idle connection stays a neighbor (its connection is weak-locked again when it reopens), and the connection GC closes only connections idle for over 90 s (was 20 s), longer than the DHT's own once-a-minute tasks
+
 ### @streamr/node
 
 #### Added
