@@ -12,6 +12,7 @@ import { RandomContactList } from './contact/RandomContactList'
 import { RingContactList } from './contact/RingContactList'
 import { ReadonlySortedContactList, SortedContactList } from './contact/SortedContactList'
 import { RingIdRaw, getRingIdRawFromPeerDescriptor } from './contact/ringIdentifiers'
+import { getPeerDistance } from './helpers/getPeerDistance'
 
 const logger = new Logger('PeerManager')
 
@@ -123,7 +124,16 @@ export class PeerManager extends EventEmitter<PeerManagerEvents> {
             allowToContainReferenceId: false
         })
         sortingList.addContacts(oldContacts)
-        const removableNodeId = sortingList.getFurthestContacts(1)[0].getNodeId()
+        const furthest = sortingList.getFurthestContacts(1)[0]
+        // The bucket is full: the new contact takes the place of the furthest neighbor only if it is closer.
+        // A new contact further than all of them is ignored. Replacing a closer neighbor with it made the
+        // bucket flap: the replaced neighbor came back in the next discovery answer and replaced the new
+        // contact again, and each add pinged the added contact (opening a connection if there was none).
+        const localNodeIdRaw = toDhtAddressRaw(this.options.localNodeId)
+        if (getPeerDistance(localNodeIdRaw, newContact.id) >= getPeerDistance(localNodeIdRaw, furthest.id)) {
+            return
+        }
+        const removableNodeId = furthest.getNodeId()
         this.options.connectionLocker?.weakUnlockConnection(removableNodeId, this.options.lockId)
         this.neighbors.remove(toDhtAddressRaw(removableNodeId))
         this.neighbors.add(newContact)
