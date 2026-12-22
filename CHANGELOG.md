@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- Fix DHT neighbor tables flapping when a k-bucket is full: a new contact replaces the furthest neighbor only if it is closer, so the same discovery answers no longer swap neighbors back and forth and open a connection each time
+
 ### @streamr/node
 
 #### Added
