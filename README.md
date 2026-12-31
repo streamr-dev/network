@@ -152,7 +152,7 @@ npm install
 | `DISABLE_PRETTY_LOG`         | Set to true to disable pretty printing of logs and print JSONL instead             | _all_                                    |
 | `LOG_COLORS`                 | Set to false to disable coloring of log messages                                   | _all_                                    |
 | `NOLOG`                      | Set to true to disable all logging                                                 | _all_                                    |
-| `NODE_DATACHANNEL_LOG_LEVEL` | Adjust logging level of `node-datachannel` library                                 | network-node                             |
+| `WEBRTC_NODE_LIBDATACHANNEL_LOG` | Set the native WebRTC logging level (`error`, `warning`, `info`, `debug`, `verbose`) | network-node |
 | `BUNDLE_ANALYSIS`            | Whether to produce a bundle analysis when building sdk package for browser         | sdk (compile time)                       |
 | `STREAMR__BROKER__`          | Wildcard [set of variables](packages/node/configuration.md) used to configure node | node                                     |
 

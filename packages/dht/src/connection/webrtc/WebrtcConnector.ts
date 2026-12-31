@@ -7,7 +7,7 @@ import {
 } from '../../../generated/packages/dht/protos/DhtRpc'
 import { ITransport } from '../../transport/ITransport'
 import { ListeningRpcCommunicator } from '../../transport/ListeningRpcCommunicator'
-import { WebrtcConnection } from '@/WebrtcConnection'
+import { WebrtcConnection } from './WebrtcConnection'
 import { WebrtcConnectorRpcRemote } from './WebrtcConnectorRpcRemote'
 import { WebrtcConnectorRpcClient } from '../../../generated/packages/dht/protos/DhtRpc.client'
 import { Logger } from '@streamr/utils'
@@ -201,8 +201,8 @@ export class WebrtcConnector {
             iceServers: this.options.iceServers,
             bufferThresholdLow: this.options.bufferThresholdLow,
             bufferThresholdHigh: this.options.bufferThresholdHigh,
-            portRange: this.options.portRange
-            // TODO should we pass maxMessageSize?
+            portRange: this.options.portRange,
+            maxMessageSize: this.options.maxMessageSize
         })
     }
 

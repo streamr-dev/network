@@ -24,7 +24,7 @@ export function createKarmaConfig(testPaths: string[]): ReturnType<typeof create
             externals: {
                 http: 'HTTP',
                 ws: 'WebSocket',
-                'node-datachannel': 'commonjs node-datachannel',
+                '@webrtc-node/webrtc': 'commonjs @webrtc-node/webrtc',
                 express: 'Express',
                 'node:stream/web': 'stream/web',
                 'node:timers/promises': 'timers/promises',
