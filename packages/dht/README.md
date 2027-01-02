@@ -20,9 +20,9 @@ const DhtNode = new DhtNode({
   entryPoints: [{
     kademliaId: new Uint8Array([1, 2, 3])
   }], 
-  // a list of STUN and TURN servers. Critically important when opening webrtc conenctions behind NATs.
+  // a list of STUN and TURN servers. Critically important when opening WebRTC connections behind NATs.
   iceServers: [{
-    url: "stun.l.google.com",
+    url: "stun:stun.l.google.com",
     port: 19302
   }],
   // A range of ports that the node will attempt to start a WebSocket server in. If you wish to use an exact port give equal values to min and max. If left unspecified the node will start without a server.
@@ -33,6 +33,15 @@ const DhtNode = new DhtNode({
   ...
 })
 ```
+
+## WebRTC on Node.js
+
+Node.js uses `@webrtc-node/webrtc` for data channels. Browsers use their built-in WebRTC implementation.
+Use `webrtcPortRange` to restrict the local UDP ports available to ICE and `maxMessageSize` to set the
+maximum message size in bytes (1 MiB by default).
+
+If peers need a relay, include a TURN server with UDP support in `iceServers`. The Node.js binding
+cannot use TURN over TCP or TLS. A list containing both UDP and TCP entries can still use the UDP entry.
 
 ## WebSocket Server TLS configuration
 

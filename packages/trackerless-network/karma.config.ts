@@ -20,7 +20,7 @@ export default createKarmaConfig(TEST_PATHS, createWebpackConfig({
         module: false
     },
     externals: {
-        'node-datachannel': 'commonjs node-datachannel',
+        '@webrtc-node/webrtc': 'commonjs @webrtc-node/webrtc',
         express: 'Express',
         http: 'HTTP',
         ws: 'WebSocket',

@@ -26,7 +26,7 @@ export default createKarmaConfig(
              * This also proves that the "browser" test are really nodejs-flavoured browser tests where
              * we still depend on NodeJS elements.
              */
-            '@/WebrtcConnection': resolve(__dirname, 'src/browser/WebrtcConnection.ts'),
+            '@/createPeerConnection': resolve(__dirname, 'src/browser/createPeerConnection.ts'),
             '@/WebsocketClientConnection': resolve(__dirname, 'src/browser/WebsocketClientConnection.ts'),
             '@': resolve(__dirname, 'src/nodejs'),
         },
@@ -36,7 +36,7 @@ export default createKarmaConfig(
         externals: {
             http: 'HTTP',
             ws: 'WebSocket',
-            'node-datachannel': 'commonjs node-datachannel',
+            '@webrtc-node/webrtc': 'commonjs @webrtc-node/webrtc',
         }
     }),
     __dirname

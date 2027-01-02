@@ -92,7 +92,7 @@ const nextConfig: NextConfig = {
         config.resolve.alias.pino = 'pino/browser'
 
         config.externals.push({
-            'node-datachannel': 'commonjs node-datachannel',
+            '@webrtc-node/webrtc': 'commonjs @webrtc-node/webrtc',
         })
 
         return config
@@ -164,7 +164,7 @@ export const onCreateWebpackConfig: GatsbyNode['onCreateWebpackConfig'] =
             },
             externals: [
                 {
-                    'node-datachannel': 'commonjs node-datachannel',
+                    '@webrtc-node/webrtc': 'commonjs @webrtc-node/webrtc',
                 },
             ],
             plugins: [
